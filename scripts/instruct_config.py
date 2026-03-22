@@ -160,8 +160,8 @@ def get_run_cmd(config: dict, gpu_nums: int):
     --save_strategy epoch \
     --logging_steps 5 \
     --learning_rate {learning_rate} \
-    --weight_decay 0. \
-    --warmup_steps 35 \
+    --weight_decay 0.01 \
+    --warmup_ratio 0.03 \
     --lr_scheduler_type cosine_with_min_lr \
     --lr_scheduler_kwargs "{\\"min_lr_rate\\": {min_lr_rate}}" \
     --tf32 True \
@@ -198,9 +198,9 @@ def get_training_json(train_info: dict) -> dict:
         "epoch_num": 3,
         "batch_size": config["batch_size"],
         "learning_rate": config["lr"],
-        "min_lr_rate": 0.25,
+        "min_lr_rate": 0.10,
         "use_liger": get_use_liger(model_architecture),
-        "optimizer": "paged_adamw_8bit",
+        "optimizer": "adamw_torch_fused" if param_nums < 4_000_000_000 else "paged_adamw_8bit",
         "use_lora": config.get("use_lora", False),
         "disable_fa": disable_flash_attention(model_architecture, model_name),
         "packing": "True",
@@ -276,10 +276,10 @@ def get_training_json(train_info: dict) -> dict:
     run_config["learning_rate"] *= train_info["reg_ratio"]
     run_cmd = get_run_cmd(run_config, run_config["gpu_nums"])
     train_request = deepcopy(train_info)
-    train_request["save_before_remaining_time"] = 3
+    train_request["save_before_remaining_time"] = 2
     train_request["adjust_batch_size"] = False
-    train_request["periodic_save_steps"] = 500
-    train_request["checking_step"] = 70
+    train_request["periodic_save_steps"] = 400
+    train_request["checking_step"] = 50
 
     if param_nums < 1_000_000_000:
         train_request["min_steps"] = max(

@@ -242,10 +242,10 @@ def delete_poor_checkpoints(train_runs: list[dict]):
 
 def get_log_scale(task_type: str):
     log_scale_map = {
-        TaskType.INSTRUCTTEXTTASK.value: 0.18,
-        TaskType.DPOTASK.value: 0.18,
-        TaskType.GRPOTASK.value: 0.2,
-        TaskType.CHATTASK.value: 0.18,
+        TaskType.INSTRUCTTEXTTASK.value: 0.25,
+        TaskType.DPOTASK.value: 0.25,
+        TaskType.GRPOTASK.value: 0.28,
+        TaskType.CHATTASK.value: 0.25,
     }
     return log_scale_map[task_type]
 
@@ -296,7 +296,7 @@ def main():
     )
 
     parser.add_argument(
-        "--reg-ratio", type=float, help="Reg ratio to use for training", default=1.24383
+        "--reg-ratio", type=float, help="Reg ratio to use for training", default=1.42
     )
 
     args = parser.parse_args()
@@ -420,7 +420,7 @@ def main():
         c_train_info = copy.deepcopy(train_info)
         final_output_dir = None
         if args.task_type == TaskType.GRPOTASK.value:
-            state["mode"] = "finish" # do not run this for GRPO task
+            state["mode"] = "finish" # GRPO uses reward-based eval, LR search not reliable here
             c_train_info["train_request"]["checking_mode"] = "none"
         else:
             if state["mode"] == "initial":

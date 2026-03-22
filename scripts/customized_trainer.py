@@ -14,7 +14,7 @@ from transformers.trainer_utils import is_main_process
 import wandb
 import torch
 from state_manager import get_state, set_state
-MAX_TRIES = 9
+MAX_TRIES = 12
 
 
 MIS_MATCH_VOCAB_SIZE_MODELS = [
@@ -99,8 +99,8 @@ class CustomEvalSaveCallback(TrainerCallback):
             # n * time_so_far + (time_so_far + total_remaining_training_time) = total_remaining_time
             # time_so_far + total_remaining_training_time is the time it takes to finish the training (need to estimate the eval time and save time, assuming this is 15 minutes)
             # assuming time_so_far is + 5 minutes, just in case the checking step takes more time than expected
-            max_var_time_sofar = 3 * 60
-            n = (total_remaining_time - (time_so_far + total_remaining_training_time + 12 * 60)) / (time_so_far + max_var_time_sofar) # 300 = 5 minutes, assume that it extra time would be more or less 5 minutes
+            max_var_time_sofar = 2 * 60
+            n = (total_remaining_time - (time_so_far + total_remaining_training_time + 8 * 60)) / (time_so_far + max_var_time_sofar) # reduced safety buffer to squeeze more LR search runs
             n = int(n)
             my_state["check_details"] = {
                 "now": str(now.strftime("%Y-%m-%d %H:%M:%S")),
@@ -146,17 +146,15 @@ class CustomEvalSaveCallback(TrainerCallback):
                 
             control.should_training_stop = True
 
-            # Check if current_loss > current min_loss --> do not save to save time and space
-            # 
-            # if my_state["train"]["current_loss"] > current_min_loss:
-            #     print(f"Current loss: {my_state['train']['current_loss']} is greater than the current min_loss: {current_min_loss}, do not save the checkpoint", flush=True)
-            #     control.should_save = False
             # check if this is the last run and the current_loss is the lowest --> keep running the training
             current_is_the_best = False
             current_min_loss = min([run["current_loss"] for run in my_state["runs"]])
+            runs_remaining = my_state["next_runs"] - (len(my_state["runs"]) + 1)
+            
             if current_loss <= current_min_loss:
-                if len(my_state["runs"]) + 1 == my_state["next_runs"]:
-                    print(f"Current loss: {my_state['train']['current_loss']} is greater than: {current_min_loss}", flush=True)
+                if runs_remaining <= 1:
+                    # Last run or second-to-last and we're already the best — just continue
+                    print(f"Current loss: {current_loss} is best (vs {current_min_loss}), continuing full training (remaining runs: {runs_remaining})", flush=True)
                     current_is_the_best = True
                     
             if current_is_the_best:
